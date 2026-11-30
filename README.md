@@ -50,3 +50,6 @@ Logos oficiais embutidos (`window.TBLOGO`, base64: versões positiva/negativa e 
 ## Exportar testes do histórico
 Cada teste registrado (histórico do trecho e botão Histórico) tem **⇪ Exportar**: Compartilhar, Imagem 16:9 (PNG), PowerPoint (.pptx) e Copiar texto. O resumo segue o padrão "Resumo dos 2 sentidos" (Fibra 1/LR verde, Fibra 2/RL azul, medições por equipamento, conclusão, antes × depois, melhorias, Raman e atenuador), desenhado a partir de `tb_testes.dados`. Módulo `src/historico-export.js`, embutido no `index.html` entre `/*TBHX-BEGIN*/` e `/*TBHX-END*/`.
 O botão "Análise com Inteligência Artificial" foi removido.
+
+## Analisador: comparar várias curvas
+Com 2 ou mais curvas carregadas (.sor soltos ou .zip), o cartão **Comparar curvas** lista todas com caixa de marcar (Marcar todas, Desmarcar todas, Só 1550 nm / Só 1625 nm). As marcadas aparecem sobrepostas no gráfico, cada uma com uma cor, e numa tabela comparativa (λ, comprimento, perda total, Δ perda × curva aberta, atenuação, eventos, pior evento, análise). Com só uma marcada, vale a comparação lado a lado de eventos. O relatório 16:9 tem a opção **Curvas selecionadas**, além de "Somente esta curva" e "Todas".

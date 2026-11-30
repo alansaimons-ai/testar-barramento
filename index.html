@@ -612,7 +612,11 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
     ".sv-chip{display:inline-block;padding:1px 8px;border-radius:5px;font-size:10px;font-weight:700;border:1px solid}" +
     ".sv-pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 18px;font-size:12px}.sv-pg div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--bd);padding:3px 0}.sv-pg span{color:var(--mt)}" +
     ".sv select{background:var(--sf2);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font-size:12px;max-width:100%}" +
-    ".sv-note{font-size:11px;color:var(--mt);margin-top:6px}";
+    ".sv-note{font-size:11px;color:var(--mt);margin-top:6px}" +
+    ".sv-ms{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sv-ms label{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--sf2);font-size:12px;font-weight:600;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}" +
+    ".sv-ms label.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:var(--sf)}.sv-ms label.cur{opacity:.75;cursor:default}.sv-ms input{width:16px;height:16px;margin:0;accent-color:var(--c)}" +
+    ".sv-ms i{width:14px;height:4px;border-radius:2px;background:var(--c);display:inline-block}" +
+    ".sv-mq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sv-mq .sv-btn{padding:4px 10px;font-size:11px}";
   var COR = { ok: "#16a34a", info: "#0ea5e9", warn: "#ca8a04", bad: "#dc2626" };
   var ROT = { ok: "SEM ANOMALIAS", warn: "ATENÇÃO", bad: "ANOMALIAS CRÍTICAS" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -634,13 +638,23 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
     var items = (cfg.items || []).map(function (it) { return mkItem(it.name, it.buf); });
     var root = document.createElement("div"); root.className = "sv"; document.body.appendChild(root);
     var prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
-    var S = { i: 0, view: null, ca: null, cb: null, next: "a", cmp: null, cmpP: null, cmpName: "", cmpRes: null, hover: null, selEv: null, showCmp: true, drag: null, cmpMsg: "" };
+    var S = { i: 0, ms: {}, view: null, ca: null, cb: null, next: "a", cmp: null, cmpP: null, cmpName: "", cmpRes: null, hover: null, selEv: null, showCmp: true, drag: null, cmpMsg: "" };
 
     function close() { document.body.style.overflow = prevOverflow; window.removeEventListener("keydown", onKey); root.remove(); }
     function onKey(e) { if (e.key === "Escape") close(); }
     window.addEventListener("keydown", onKey);
 
     function cur() { return items[S.i]; }
+    /* seleção múltipla para comparação: índices marcados (além da curva aberta) */
+    var PAL = ["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#EC4899", "#84CC16", "#F97316", "#14B8A6", "#6366F1", "#A16207", "#DB2777", "#0EA5E9", "#65A30D", "#9333EA", "#B45309"];
+    function msList() { return Object.keys(S.ms).map(Number).filter(function (k) { return S.ms[k] && k !== S.i && items[k] && items[k].P.ok; }).sort(function (a, b) { return a - b; }); }
+    function msCol(k) { var L = msList(), j = L.indexOf(k); return j < 0 ? "#22A861" : PAL[j % PAL.length]; }
+    function wlOf(it) { return it && it.P && it.P.ok ? Math.round(it.P.fxd.comprimentoOnda || 0) : 0; }
+    function applySel() {
+      var L = msList(); S.cmpSel = null; S.cmpRes = null; S.cmpMsg = "";
+      if (L.length === 1) { var o = items[L[0]]; S.cmpP = o.P; S.cmpA = o.A || analyze(o.P, {}); S.cmpName = o.name; S.cmpRes = compare(cur().P, o.P, { neutral: true }); S.cmpSel = "i:" + L[0]; S.showCmp = true; }
+      else S.cmpP = null;
+    }
     function fit(full) {
       var it = cur(); if (!it || !it.P.ok) return;
       var tr = it.P.trace, L = tr.n * tr.dx, ev = it.P.events, ln = ev.length ? ev[ev.length - 1].dist : L;
@@ -668,7 +682,7 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
       }
       add.forEach(function (a) { items.push(mkItem(a.name, a.buf)); });
       if (add.length && first) { S.i = 0; fit(); }
-      else if (add.length) { S.i = items.length - add.length; S.cmpRes = null; S.cmpP = null; S.cmpSel = null; S.cmpMsg = ""; fit(); }
+      else if (add.length) { applySel(); }
       S.msg = (add.length ? add.length + " curva(s) carregada(s). " : "") + (skip.length ? "Ignorado: " + skip.join("; ") + "." : "");
       render();
     }
@@ -718,19 +732,31 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
       /* comparação */
       var sameSet = items.map(function (x, k) { return k; }).filter(function (k) { return k !== S.i && items[k].P.ok; });
       if (sameSet.length || (cfg.others || []).length || S.cmpP) {
-        h += '<div class="sv-card"><div class="sv-lb">Comparar curvas</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="sv-cmp"><option value="">— escolher curva para comparar com ' + esc(it.name) + " —</option>" +
-          (sameSet.length ? '<optgroup label="' + (cfg.standalone ? "Arquivos carregados" : "Neste teste (arquivos anexados)") + '">' + sameSet.map(function (k) { return '<option value="i:' + k + '"' + (S.cmpSel === "i:" + k ? " selected" : "") + ">" + esc(items[k].name) + "</option>"; }).join("") + "</optgroup>" : "") +
-          ((cfg.others || []).length ? '<optgroup label="Testes anteriores deste trecho">' + (cfg.others || []).map(function (o, k) { return '<option value="o:' + k + '"' + (S.cmpSel === "o:" + k ? " selected" : "") + ">" + esc(o.label) + "</option>"; }).join("") + "</optgroup>" : "") + "</select>" +
+        var msL = msList(), wls = {}; items.forEach(function (q) { var w = wlOf(q); if (w) wls[w] = (wls[w] || 0) + 1; });
+        h += '<div class="sv-card"><div class="sv-lb">Comparar curvas</div>';
+        if (sameSet.length) {
+          h += '<div class="sv-mq"><span style="font-size:12px;color:var(--mt)">Marque as curvas para comparar com <b style="color:#22A861">' + esc(it.name) + '</b> (' + msL.length + " de " + sameSet.length + ' marcada(s))</span><button class="sv-btn" id="sv-msa">Marcar todas</button><button class="sv-btn" id="sv-msn">Desmarcar todas</button>' +
+            (Object.keys(wls).length > 1 ? Object.keys(wls).map(function (w) { return '<button class="sv-btn" data-mswl="' + w + '">Só ' + w + " nm (" + wls[w] + ")</button>"; }).join("") : "") + "</div>" +
+            '<div class="sv-ms">' + items.map(function (q, k) {
+              if (!q.P.ok) return "";
+              if (k === S.i) return '<label class="on cur" style="--c:#22A861" title="Curva aberta (referência)"><i></i>' + esc(q.name) + " · aberta</label>";
+              var on = !!S.ms[k] && msL.indexOf(k) >= 0, c = on ? msCol(k) : "#9aa0b4";
+              return '<label class="' + (on ? "on" : "") + '" style="--c:' + c + '"><input type="checkbox" data-ms="' + k + '"' + (on ? " checked" : "") + ">" + esc(q.name) + "</label>";
+            }).join("") + "</div>";
+        }
+        h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">' +
+          ((cfg.others || []).length ? '<select id="sv-cmp"><option value="">— comparar com teste anterior deste trecho —</option>' + (cfg.others || []).map(function (o, k) { return '<option value="o:' + k + '"' + (S.cmpSel === "o:" + k ? " selected" : "") + ">" + esc(o.label) + "</option>"; }).join("") + "</select>" : "") +
           (S.cmpP ? '<button class="sv-btn' + (S.showCmp ? " on" : "") + '" id="sv-cmpt">' + (S.showCmp ? "Sobreposição ligada" : "Sobreposição desligada") + "</button>" : "") + "</div>" +
           (S.cmpMsg ? '<div class="sv-note">' + esc(S.cmpMsg) + "</div>" : "") +
           (S.cmpRes ? '<div style="margin-top:10px">' + (S.cmpRes.length ? S.cmpRes.map(function (x) { return '<div class="sv-f" style="border-color:' + COR[x.sev] + '"' + (x.ev != null ? ' data-goev="' + x.ev + '"' : "") + "><b>" + esc(x.titulo) + "</b><i>" + esc(x.det) + "</i></div>"; }).join("") : "") + "</div>" : "") + "</div>";
       }
       /* gráfico */
       h += '<div class="sv-card"><div class="sv-lb">Curva (nível relativo ao início da fibra)</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="sv-btn" id="sv-zi">＋ Zoom</button><button class="sv-btn" id="sv-zo">－ Zoom</button><button class="sv-btn" id="sv-zr">Fibra</button><button class="sv-btn" id="sv-zf">Tudo (com ruído)</button><button class="sv-btn" id="sv-ccl">Limpar cursores</button><button class="sv-btn" id="sv-png">⬇ PNG</button><button class="sv-btn" id="sv-csvt">⬇ Curva CSV</button></div>' +
-        "" + (S.cmpP ? '<div class="sv-ro" style="margin:0 0 8px"><span style="color:#22A861"><b>━━</b> ' + esc(it.name) + '</span><span style="color:#3B82F6"><b>━━</b> ' + esc(S.cmpName) + "</span></div>" : "") + '<div class="sv-cv"><canvas id="sv-cv"></canvas></div><div class="sv-ro" id="sv-ro"></div><div class="sv-note">Roda do mouse = zoom · arrastar = mover · clique = posiciona cursor A, depois B · duplo clique = voltar à fibra. Meça perda e atenuação entre A e B.</div></div>';
+        "" + (msList().length > 1 ? '<div class="sv-ro" style="margin:0 0 8px"><span style="color:#22A861"><b>━━</b> ' + esc(it.name) + "</span>" + msList().map(function (k) { return '<span style="color:' + msCol(k) + '"><b>━━</b> ' + esc(items[k].name) + "</span>"; }).join("") + "</div>" : S.cmpP ? '<div class="sv-ro" style="margin:0 0 8px"><span style="color:#22A861"><b>━━</b> ' + esc(it.name) + '</span><span style="color:#3B82F6"><b>━━</b> ' + esc(S.cmpName) + "</span></div>" : "") + '<div class="sv-cv"><canvas id="sv-cv"></canvas></div><div class="sv-ro" id="sv-ro"></div><div class="sv-note">Roda do mouse = zoom · arrastar = mover · clique = posiciona cursor A, depois B · duplo clique = voltar à fibra. Meça perda e atenuação entre A e B.</div></div>';
       /* eventos */
       var bi = null;
       if (items.length > 1) { var o = items[S.i === 0 ? 1 : 0]; if (o.P.ok && !S.cmpP) bi = bidir(P, o.P); }
+      if (msList().length > 1) h += multiCard();
       if (S.cmpP) h += cmpCard();
       else {
       h += '<div class="sv-card"><div class="sv-lb">Tabela de eventos</div><div class="sv-tbw"><table class="sv-tb"><thead><tr><th>#</th><th>Tipo</th><th>Posição (km)</th><th>Perda (dB)</th>' + (bi ? "<th>Média LR/RL (dB)</th>" : "") + "<th>Reflect. (dB)</th><th>Atenuação trecho seguinte (dB/km)</th><th>Status</th></tr></thead><tbody>" +
@@ -741,9 +767,9 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
         }).join("") + "</tbody></table></div>" + (bi ? '<div class="sv-note">Média bidirecional calculada entre as duas curvas deste teste (posições espelhadas).</div>' : "") + '<div style="margin-top:8px"><button class="sv-btn" id="sv-csve">⬇ Eventos CSV</button></div></div>';
       }
       /* relatório (1 ou várias curvas) */
-      var okN = items.filter(function (q) { return q.P.ok; }).length, sc2 = S.rsc === "all" && okN > 1 ? "all" : "one";
+      var okN = items.filter(function (q) { return q.P.ok; }).length, selN = msList().length + 1, sc2 = S.rsc === "all" && okN > 1 ? "all" : S.rsc === "one" ? "one" : selN > 1 ? "sel" : S.rsc === "all" && okN > 1 ? "all" : "one";
       h += '<div class="sv-card"><div class="sv-lb">Relatório de curvas — padrão TESTAR BARRAMENTO (16:9)</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><select id="sv-rsc"><option value="one"' + (sc2 === "one" ? " selected" : "") + ">Somente esta curva (" + esc(it.name) + ")</option>" + (okN > 1 ? '<option value="all"' + (sc2 === "all" ? " selected" : "") + ">Todas as curvas (" + okN + ")</option>" : "") + "</select></div>" +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><select id="sv-rsc"><option value="one"' + (sc2 === "one" ? " selected" : "") + ">Somente esta curva (" + esc(it.name) + ")</option>" + (selN > 1 ? '<option value="sel"' + (sc2 === "sel" ? " selected" : "") + ">Curvas selecionadas (" + selN + ")</option>" : "") + (okN > 1 ? '<option value="all"' + (sc2 === "all" ? " selected" : "") + ">Todas as curvas (" + okN + ")</option>" : "") + "</select></div>" +
         '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sv-btn on" id="sv-rsh">📤 Compartilhar relatório (PDF)</button><button class="sv-btn" id="sv-rpp">⬇ PowerPoint (.pptx)</button><button class="sv-btn" id="sv-rpd">⬇ PDF</button><button class="sv-btn" id="sv-rpn">⬇ PNG 16:9</button></div>' +
         '<div class="sv-note">Mesmo modelo do comparativo: marca, resumo (comprimento de onda, pulso, comprimento total, perda, atenuação média, eventos e MELHORIA), dados completos do arquivo, tabela com todos os eventos (acima de 0,30 dB em destaque) e página final com a curva ilustrada e os piores eventos.' + (okN > 1 ? " Com várias curvas, cada página traz até duas fibras lado a lado." : "") + '</div><div class="sv-note" id="sv-rpm"></div></div>';
       /* parâmetros */
@@ -753,6 +779,16 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
     }
 
 
+    function multiCard() {
+      var L = [S.i].concat(msList()), base = cur();
+      var bm = base.A ? base.A.metricas : null;
+      var rows = L.map(function (k) {
+        var q = items[k], A = q.A || (q.A = analyze(q.P, {})), m = A.metricas, c = k === S.i ? "#22A861" : msCol(k), d = bm && m.perdaTotal != null && bm.perdaTotal != null ? m.perdaTotal - bm.perdaTotal : null;
+        return "<tr" + (k === S.i ? "" : ' class="ev" data-gotab="' + k + '" title="Abrir esta curva"') + '><td><i style="display:inline-block;width:14px;height:4px;border-radius:2px;background:' + c + ';margin-right:6px;vertical-align:middle"></i><b>' + esc(q.name) + "</b>" + (k === S.i ? " (aberta)" : "") + "</td><td>" + (wlOf(q) || "—") + "</td><td>" + m.comprimento.toFixed(3) + "</td><td>" + (m.perdaTotal != null ? m.perdaTotal.toFixed(2) : "—") + "</td><td>" + (k === S.i || d == null ? "—" : (d > 0 ? "+" : "") + d.toFixed(2)) + "</td><td>" + (m.attMedia != null ? m.attMedia.toFixed(3) : "—") + "</td><td>" + m.nEventos + "</td><td>" + (m.pior ? m.pior.perda.toFixed(2) + " dB @ " + m.pior.dist.toFixed(2) + " km" : "—") + '</td><td><span class="sv-chip" style="color:' + COR[A.sev] + ";border-color:" + COR[A.sev] + '">' + ROT[A.sev] + "</span></td></tr>";
+      }).join("");
+      return '<div class="sv-card"><div class="sv-lb">Comparativo das curvas selecionadas (' + L.length + ')</div><div class="sv-tbw"><table class="sv-tb"><thead><tr><th>Curva</th><th>λ (nm)</th><th>Comprimento (km)</th><th>Perda total (dB)</th><th>Δ perda × aberta</th><th>Atenuação (dB/km)</th><th>Eventos</th><th>Pior evento</th><th>Análise</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+        '<div class="sv-note">Todas as curvas marcadas aparecem sobrepostas no gráfico. Clique numa linha para abrir a curva. Para a tabela de eventos lado a lado, deixe só uma curva marcada. O relatório 16:9 pode sair com as curvas selecionadas.</div></div>';
+    }
     /* ----- comparação lado a lado ----- */
     function tipoCurto(e) { return e.fim_de_fibra ? "Fim" : e.natureza === "nrefl" ? "Emenda" : e.natureza === "refl" ? "Reflexão" : "Refl. satur."; }
     function pairRows() {
@@ -969,7 +1005,9 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
       var o = cur(); return slidesAll([{ P: o.P, A: o.A, name: o.name, label: lbl1() }, { P: S.cmpP, A: S.cmpA, name: S.cmpName, label: lbl2() }], logo);
     }
     function exportRep(mode) {
-      var all = S.rsc === "all", list = fibList(); if (!all || list.length < 2) list = list.filter(function (x) { return x.idx === S.i; });
+      var list = fibList(), selN = msList().length + 1, mode2 = S.rsc === "all" ? "all" : S.rsc === "one" ? "one" : selN > 1 ? "sel" : "one";
+      if (mode2 === "sel") { var want = [S.i].concat(msList()); list = want.map(function (k) { return list.filter(function (x) { return x.idx === k; })[0]; }).filter(Boolean); }
+      else if (mode2 !== "all" || list.length < 2) list = list.filter(function (x) { return x.idx === S.i; });
       if (!list.length) return;
       var m = document.getElementById("sv-rpm"); if (m) m.textContent = "Gerando relatório...";
       var slug = String(cfg.title || "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, ""), base = list.length > 1 ? "relatorio_curvas_" + (slug ? slug + "_" : "") + list.length + "_curvas" : "relatorio_curvas_" + list[0].name.replace(/\.sor$/i, "");
@@ -1061,6 +1099,7 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
     function yRange(P, x0, x1) {
       var tr = P.trace, i0 = Math.max(0, Math.floor(x0 / tr.dx)), i1 = Math.min(tr.n - 1, Math.ceil(x1 / tr.dx)), lo = 1e9, hi = -1e9;
       for (var i = i0; i <= i1; i++) { var v = tr.y[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      msList().forEach(function (k) { if (msList().length < 2) return; var t3 = items[k].P.trace, j0 = Math.max(0, Math.floor(x0 / t3.dx)), j1 = Math.min(t3.n - 1, Math.ceil(x1 / t3.dx)); for (var j = j0; j <= j1; j++) { var w = t3.y[j]; if (w < lo) lo = w; if (w > hi) hi = w; } });
       if (S.showCmp && S.cmpP) { var t2 = S.cmpP.trace, j0 = Math.max(0, Math.floor(x0 / t2.dx)), j1 = Math.min(t2.n - 1, Math.ceil(x1 / t2.dx)); for (var j = j0; j <= j1; j++) { var w = t2.y[j]; if (w < lo) lo = w; if (w > hi) hi = w; } }
       if (!(hi > lo)) { lo = -1; hi = 1; }
       var pd = (hi - lo) * 0.06; return { y0: lo - pd, y1: hi + pd };
@@ -1100,6 +1139,7 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
       ctx.save(); ctx.beginPath(); ctx.rect(g.l, g.t, g.w, g.h); ctx.clip();
       /* trechos com problema */
       A.secoes.forEach(function (s) { if (s.sev === "ok") return; ctx.fillStyle = COR[s.sev] + "22"; ctx.fillRect(cx(s.x0), g.t, cx(s.x1) - cx(s.x0), g.h); });
+      if (msList().length > 1) msList().slice().reverse().forEach(function (k) { drawTrace(ctx, items[k].P.trace, g, v.x0, v.x1, yr.y0, yr.y1, msCol(k), 1.8); });
       if (S.showCmp && S.cmpP) drawTrace(ctx, S.cmpP.trace, g, v.x0, v.x1, yr.y0, yr.y1, "#3B82F6", 2.4);
       drawTrace(ctx, P.trace, g, v.x0, v.x1, yr.y0, yr.y1, "#22A861", 2.4);
       /* eventos */
@@ -1129,6 +1169,7 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
         return t + "</span>";
       }
       if (S.hover != null) h += pt("Cursor: ", S.hover);
+      if (msList().length > 1 && (S.hover != null || S.ca != null)) { var xx = S.hover != null ? S.hover : S.ca; msList().forEach(function (k) { h += '<span style="color:' + msCol(k) + '">' + esc(items[k].name) + ": " + yAt(items[k].P, xx).toFixed(2) + " dB</span>"; }); }
       if (S.ca != null) h += pt("A: ", S.ca, "#f97316");
       if (S.cb != null) h += pt("B: ", S.cb, "#db2777");
       if (S.ca != null && S.cb != null) {
@@ -1155,8 +1196,8 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
       function $(id) { return document.getElementById(id); }
       $("sv-x").onclick = close;
       var ad = $("sv-add"); if (ad) ad.onchange = function () { addFiles(ad.files); };
-      Array.prototype.forEach.call(root.querySelectorAll("[data-rm]"), function (b) { b.onclick = function () { var k = +b.getAttribute("data-rm"); items.splice(k, 1); S.i = Math.max(0, Math.min(S.i, items.length - 1)); S.cmpRes = null; S.cmpP = null; S.cmpSel = null; S.cmpMsg = ""; S.msg = ""; fit(); render(); }; });
-      Array.prototype.forEach.call(root.querySelectorAll("[data-tab]"), function (b) { b.onclick = function () { S.i = +b.getAttribute("data-tab"); S.cmpRes = null; S.cmpP = null; S.cmpSel = null; S.cmpMsg = ""; fit(); render(); }; });
+      Array.prototype.forEach.call(root.querySelectorAll("[data-rm]"), function (b) { b.onclick = function () { var k = +b.getAttribute("data-rm"); items.splice(k, 1); var nm = {}; Object.keys(S.ms).forEach(function (q) { q = +q; if (q < k) nm[q] = S.ms[q]; else if (q > k) nm[q - 1] = S.ms[q]; }); S.ms = nm; S.i = Math.max(0, Math.min(S.i, items.length - 1)); applySel(); S.msg = ""; fit(); render(); }; });
+      Array.prototype.forEach.call(root.querySelectorAll("[data-tab]"), function (b) { b.onclick = function () { var prev = S.i; S.i = +b.getAttribute("data-tab"); if (S.ms[S.i]) { delete S.ms[S.i]; S.ms[prev] = true; } applySel(); fit(); render(); }; });
       Array.prototype.forEach.call(root.querySelectorAll("[data-ev]"), function (r) { r.onclick = function () { goEv(+r.getAttribute("data-ev")); }; });
       Array.prototype.forEach.call(root.querySelectorAll("[data-goev]"), function (r) { r.style.cursor = "pointer"; r.onclick = function () { goEv(+r.getAttribute("data-goev")); }; });
       if (!cur().P.ok) return;
@@ -1167,20 +1208,25 @@ if(coarse){document.addEventListener("focusin",function(e){var el=e.target;if(el
       $("sv-csve").onclick = function () { var P = cur().P, t = "n;tipo;posicao_km;perda_dB;reflectancia_dB;inclinacao_dB_km;comentario\n"; P.events.forEach(function (e) { t += [e.n, e.tipo, e.dist.toFixed(4), e.perda.toFixed(3), e.refl.toFixed(3), e.inclinacao.toFixed(3), (e.comentario || "").replace(/;/g, ",")].join(";") + "\n"; }); dl(cur().name.replace(/\.sor$/i, "") + "_eventos.csv", t); };
       var sel = $("sv-cmp");
       if (sel) sel.onchange = function () {
-        var k = sel.value; if (k === "") { S.cmpP = null; S.cmpRes = null; S.cmpSel = null; S.cmpMsg = ""; render(); return; }
+        var k = sel.value; if (k !== "") S.ms = {}; if (k === "") { S.cmpP = null; S.cmpRes = null; S.cmpSel = null; S.cmpMsg = ""; render(); return; }
         if (k.indexOf("i:") === 0) {
           var o = items[+k.slice(2)]; S.cmpSel = k; S.cmpP = o.P; S.cmpA = o.A || analyze(o.P, {}); S.cmpName = o.name; S.cmpRes = compare(cur().P, o.P, { neutral: true });
-          S.cmpMsg = cur().name + " (linha azul) × " + o.name + " (linha verde). Passe o mouse ou use os cursores A/B para ler as duas curvas no mesmo ponto."; render(); return;
+          S.cmpMsg = cur().name + " (linha verde) × " + o.name + " (linha azul). Passe o mouse ou use os cursores A/B para ler as duas curvas no mesmo ponto."; render(); return;
         }
         S.cmpSel = k; S.cmpMsg = "Carregando curva anterior..."; render();
         cfg.others[+k.slice(2)].load().then(function (list) {
           var cands = (list || []).map(function (x) { return { name: x.name, P: parse(x.buf) }; }).filter(function (x) { return x.P.ok; });
           if (!cands.length) { S.cmpP = null; S.cmpRes = null; S.cmpMsg = "Esse teste não tem curva .SOR legível."; render(); return; }
           var pick = cands.filter(function (x) { return x.name === cur().name; })[0] || cands[Math.min(S.i, cands.length - 1)];
-          S.cmpP = pick.P; S.cmpA = analyze(pick.P, {}); S.cmpName = pick.name; S.cmpRes = compare(cur().P, pick.P); S.cmpMsg = "Comparando com " + pick.name + " (linha verde). Passe o mouse ou use os cursores A/B para ler as duas curvas no mesmo ponto."; render();
+          S.cmpP = pick.P; S.cmpA = analyze(pick.P, {}); S.cmpName = pick.name; S.cmpRes = compare(cur().P, pick.P); S.cmpMsg = "Comparando com " + pick.name + " (linha azul). Passe o mouse ou use os cursores A/B para ler as duas curvas no mesmo ponto."; render();
         }).catch(function (e) { S.cmpP = null; S.cmpRes = null; S.cmpMsg = "Erro ao carregar: " + (e && e.message || e); render(); });
       };
       var rs = $("sv-rsc"); if (rs) rs.onchange = function () { S.rsc = rs.value; };
+      Array.prototype.forEach.call(root.querySelectorAll("[data-ms]"), function (c) { c.onchange = function () { var k = +c.getAttribute("data-ms"); if (c.checked) S.ms[k] = true; else delete S.ms[k]; if (S.rsc === "one") S.rsc = ""; applySel(); render(); }; });
+      var ma = $("sv-msa"); if (ma) ma.onclick = function () { items.forEach(function (q, k) { if (k !== S.i && q.P.ok) S.ms[k] = true; }); applySel(); render(); };
+      var mn = $("sv-msn"); if (mn) mn.onclick = function () { S.ms = {}; applySel(); render(); };
+      Array.prototype.forEach.call(root.querySelectorAll("[data-mswl]"), function (b) { b.onclick = function () { var w = +b.getAttribute("data-mswl"); S.ms = {}; if (wlOf(cur()) !== w) { for (var q0 = 0; q0 < items.length; q0++) if (wlOf(items[q0]) === w) { S.i = q0; break; } fit(); } items.forEach(function (q, k) { if (k !== S.i && wlOf(q) === w) S.ms[k] = true; }); applySel(); render(); }; });
+      Array.prototype.forEach.call(root.querySelectorAll("[data-gotab]"), function (r) { r.onclick = function () { var k = +r.getAttribute("data-gotab"), prev = S.i; S.i = k; delete S.ms[k]; S.ms[prev] = true; applySel(); fit(); render(); }; });
       var r1 = $("sv-rsh"); if (r1) r1.onclick = function () { exportRep("share"); };
       var r2 = $("sv-rpp"); if (r2) r2.onclick = function () { exportRep("pptx"); };
       var r3 = $("sv-rpd"); if (r3) r3.onclick = function () { exportRep("pdf"); };
