@@ -54,6 +54,10 @@ O botão "Análise com Inteligência Artificial" foi removido.
 ## Analisador: comparar várias curvas
 Com 2 ou mais curvas carregadas (.sor soltos ou .zip), o cartão **Comparar curvas** lista todas com caixa de marcar (Marcar todas, Desmarcar todas, Só 1550 nm / Só 1625 nm). As marcadas aparecem sobrepostas no gráfico, cada uma com uma cor, e numa tabela comparativa (λ, comprimento, perda total, Δ perda × curva aberta, atenuação, eventos, pior evento, análise). Com só uma marcada, vale a comparação lado a lado de eventos. O relatório 16:9 tem a opção **Curvas selecionadas**, além de "Somente esta curva" e "Todas".
 
-## ADMIN: excluir trecho
-Com o trecho selecionado, o ADMIN vê **🗑 Excluir trecho** ao lado de "Editar trecho" (clique de novo em "Confirmar exclusão" em até 6 s). O app apaga as linhas do trecho em `tb_trechos` (regra do bloco 6 do `schema.sql`) e, se o trecho também estiver na lista interna embutida, grava uma linha marcadora com `sentido = 'EXCLUIDO'` (mesmo barramento e descrição) para ocultá-lo para todos. Os testes já registrados continuam no Histórico.
-Para restaurar um trecho da lista interna: apagar a linha marcadora no Supabase (`delete from tb_trechos where sentido='EXCLUIDO' and barramento='…' and descricao='…'`) ou recadastrar o trecho pela planilha (linhas reais no banco voltam a valer).
+## ADMIN: Base de cadastro
+Aba **Base cadastro** no topo (só ADMIN), módulo `src/base-cadastro.js` (embutido entre `/*TBBASE-BEGIN*/` e `/*TBBASE-END*/`):
+- **Barramentos e trechos:** busca, lista por barramento (origem banco / lista interna), ✏ Editar trecho, 🗑 Excluir trecho, 🗑 Excluir barramento.
+- **Possíveis duplicidades:** pares com nome quase igual (1 caractere trocado, faltando ou sobrando) e equipamentos em comum; números vizinhos (0341/0342) ficam de fora. Botão "Excluir este (correto: …)".
+- **Excluídos:** registro de cada exclusão (motivo, justificativa, quem e quando) com ↺ Restaurar.
+Toda exclusão pede **motivo** (duplicidade por erro de digitação, desativado, cadastro incorreto, outro) e **justificativa** (mín. 10 caracteres); em duplicidade, informa o barramento correto.
+Como fica gravado: uma linha marcadora por trecho em `tb_trechos` com `sentido='EXCLUIDO'`, `ponta_a='BARRAMENTO'|'TRECHO'`, `ponta_b`=lote, `estacao_b`=motivo e `estacao_a`=JSON com justificativa, autor, data e as linhas apagadas (é o que permite restaurar). As linhas reais do trecho são apagadas (regra do bloco 6 do `schema.sql`). O marcador também oculta trechos da lista interna. Testes registrados continuam no Histórico. O botão 🗑 Excluir trecho na tela do trecho abre o mesmo pedido de justificativa.
