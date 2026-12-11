@@ -295,8 +295,6 @@
     ".sv-ms label.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:var(--sf)}.sv-ms label.cur{opacity:.75;cursor:default}.sv-ms input{width:16px;height:16px;margin:0;accent-color:var(--c)}" +
     ".sv-ms i{width:14px;height:4px;border-radius:2px;background:var(--c);display:inline-block}" +
     ".sv-mq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sv-mq .sv-btn{padding:4px 10px;font-size:11px}" +
-    ".sv-gd>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;-webkit-tap-highlight-color:transparent}.sv-gd>summary::-webkit-details-marker{display:none}" +
-    ".sv-gd>summary .sv-gda{font-size:11px;font-weight:600;color:var(--mt)}.sv-gd[open]>summary{margin-bottom:10px}.sv-gd[open]>summary .sv-gda b:first-child,.sv-gd:not([open])>summary .sv-gda b:last-child{display:none}" +
     ".sv-gd a.sv-gdi{display:block;border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:#f3f6fb}.sv-gd img{display:block;width:100%;height:auto}";
   var COR = { ok: "#16a34a", info: "#0ea5e9", warn: "#ca8a04", bad: "#dc2626" };
   var ROT = { ok: "SEM ANOMALIAS", warn: "ATENÇÃO", bad: "ANOMALIAS CRÍTICAS" };
@@ -315,10 +313,10 @@
 
   /* Manual: guia de ajuste do OTDR (imagem estática na raiz do site) */
   var GUIA_SRC = "guia-otdr-barramento-dwdm.png";
-  function guiaCard(aberto) {
-    return '<details class="sv-card sv-gd" id="sv-guia"' + (aberto ? " open" : "") + '><summary><span>📘 Manual · Guia de ajuste do OTDR (fibra para barramento DWDM)</span><span class="sv-gda"><b>▸ Mostrar</b><b>▾ Ocultar</b></span></summary>' +
+  function guiaCard() {
+    return '<div class="sv-card sv-gd"><div class="sv-lb">📘 Manual · Guia de ajuste do OTDR (fibra para barramento DWDM)</div>' +
       '<div class="sv-note" style="margin:0 0 8px">Pulso, alcance e média recomendados por extensão do enlace. Toque na imagem para abrir em tamanho real.</div>' +
-      '<a class="sv-gdi" href="' + GUIA_SRC + '" target="_blank" rel="noopener"><img src="' + GUIA_SRC + '" alt="Guia de ajuste inicial do OTDR para fibra de barramento DWDM: pulso, alcance e média por extensão do enlace" loading="lazy"></a></details>';
+      '<a class="sv-gdi" href="' + GUIA_SRC + '" target="_blank" rel="noopener"><img src="' + GUIA_SRC + '" alt="Guia de ajuste inicial do OTDR para fibra de barramento DWDM: pulso, alcance e média por extensão do enlace"></a></div>';
   }
 
   function open(cfg) {
@@ -327,7 +325,7 @@
     var items = (cfg.items || []).map(function (it) { return mkItem(it.name, it.buf); });
     var root = document.createElement("div"); root.className = "sv"; document.body.appendChild(root);
     var prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
-    var S = { i: 0, ms: {}, view: null, ca: null, cb: null, next: "a", cmp: null, cmpP: null, cmpName: "", cmpRes: null, hover: null, selEv: null, showCmp: true, drag: null, cmpMsg: "", guia: null };
+    var S = { i: 0, ms: {}, view: null, ca: null, cb: null, next: "a", cmp: null, cmpP: null, cmpName: "", cmpRes: null, hover: null, selEv: null, showCmp: true, drag: null, cmpMsg: "" };
 
     function close() { document.body.style.overflow = prevOverflow; window.removeEventListener("keydown", onKey); root.remove(); }
     function onKey(e) { if (e.key === "Escape") close(); }
@@ -379,16 +377,14 @@
       var h = '<div class="sv-in"><div class="sv-h"><div class="sv-t">📈 Analisador de curvas <span style="font-weight:500;color:var(--mt);font-size:13px">· OTDR (.SOR)</span></div><button class="sv-btn" id="sv-x">✕ Fechar</button></div>' +
         '<div class="sv-card" id="sv-drop" style="text-align:center;padding:40px 16px;border:2px dashed var(--bd)"><div style="font-size:42px">📈</div><div style="font-size:16px;font-weight:800;margin:6px 0">Carregue as curvas para analisar</div>' +
         '<div style="font-size:12px;color:var(--mt);margin-bottom:14px">Arraste arquivos <b>.SOR</b> ou um <b>.ZIP</b> com vários arquivos para cá, ou escolha no computador.<br>Tudo é lido no seu navegador; nada é enviado nem salvo.</div>' + pick("📂 Escolher arquivos (.sor / .zip)", "sv-pick", "on") +
-        (S.msg ? '<div class="sv-note" style="margin-top:12px">' + esc(S.msg) + "</div>" : "") + '</div>' + (cfg.standalone ? guiaCard(S.guia !== false) : "") +
+        (S.msg ? '<div class="sv-note" style="margin-top:12px">' + esc(S.msg) + "</div>" : "") + '</div>' + (cfg.standalone ? guiaCard() : "") +
         '<div class="sv-note">Com 2 ou mais curvas carregadas você pode compará-las: sobreposição no gráfico, leitura dupla nos cursores e tabela de eventos lado a lado, exportável em slides 16:9 e PowerPoint.</div></div>';
       root.innerHTML = h; bind0();
     }
     function bind0() {
       var x = document.getElementById("sv-x"); if (x) x.onclick = close;
       var p = document.getElementById("sv-pick"); if (p) p.onchange = function () { addFiles(p.files); };
-      bindGuia();
     }
-    function bindGuia() { var g = document.getElementById("sv-guia"), sm = g && g.querySelector("summary"); if (sm) sm.onclick = function () { S.guia = !g.open; }; }
     root.ondragover = function (e) { if (cfg.standalone) e.preventDefault(); };
     root.ondrop = function (e) { if (cfg.standalone && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } };
     function render() {
@@ -399,7 +395,6 @@
       if (items.length > 1 || cfg.standalone) {
         h += '<div class="sv-tabs">' + items.map(function (x, k) { return '<span style="display:inline-flex"><button class="sv-btn' + (k === S.i ? " on" : "") + '" data-tab="' + k + '"' + (cfg.standalone ? ' style="border-radius:6px 0 0 6px"' : "") + ">" + esc(x.name) + "</button>" + (cfg.standalone ? '<button class="sv-btn" data-rm="' + k + '" title="Remover esta curva" style="border-radius:0 6px 6px 0;border-left:0;padding:6px 8px">✕</button>' : "") + "</span>"; }).join("") + "</div>";
       }
-      if (cfg.standalone) h += guiaCard(S.guia === true);
       if (!P.ok) {
         h += '<div class="sv-card"><div class="sv-f" style="border-color:#dc2626"><b>Não foi possível ler "' + esc(it.name) + '"</b><i>' + esc(P.erro) + "</i></div></div></div>";
         root.innerHTML = h; bind(); return;
@@ -466,7 +461,7 @@
         '<div class="sv-note">Mesmo modelo do comparativo: marca, resumo (comprimento de onda, pulso, comprimento total, perda, atenuação média, eventos e MELHORIA), dados completos do arquivo, tabela com todos os eventos (acima de 0,30 dB em destaque) e página final com a curva ilustrada e os piores eventos.' + (okN > 1 ? " Com várias curvas, cada página traz até duas fibras lado a lado." : "") + '</div><div class="sv-note" id="sv-rpm"></div></div>';
       /* parâmetros */
         var pr = paramList(it.name, P);
-      h += '<div class="sv-card"><div class="sv-lb">Dados do arquivo (leitura completa)</div><div class="sv-pg">' + pr.map(function (r) { return "<div><span>" + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>"; }).join("") + "</div></div></div>";
+      h += '<div class="sv-card"><div class="sv-lb">Dados do arquivo (leitura completa)</div><div class="sv-pg">' + pr.map(function (r) { return "<div><span>" + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>"; }).join("") + "</div></div>" + (cfg.standalone ? guiaCard() : "") + "</div>";
       root.innerHTML = h; bind(); draw();
     }
 
@@ -887,7 +882,6 @@
     function bind() {
       function $(id) { return document.getElementById(id); }
       $("sv-x").onclick = close;
-      bindGuia();
       var ad = $("sv-add"); if (ad) ad.onchange = function () { addFiles(ad.files); };
       Array.prototype.forEach.call(root.querySelectorAll("[data-rm]"), function (b) { b.onclick = function () { var k = +b.getAttribute("data-rm"); items.splice(k, 1); var nm = {}; Object.keys(S.ms).forEach(function (q) { q = +q; if (q < k) nm[q] = S.ms[q]; else if (q > k) nm[q - 1] = S.ms[q]; }); S.ms = nm; S.i = Math.max(0, Math.min(S.i, items.length - 1)); applySel(); S.msg = ""; fit(); render(); }; });
       Array.prototype.forEach.call(root.querySelectorAll("[data-tab]"), function (b) { b.onclick = function () { var prev = S.i; S.i = +b.getAttribute("data-tab"); if (S.ms[S.i]) { delete S.ms[S.i]; S.ms[prev] = true; } applySel(); fit(); render(); }; });
