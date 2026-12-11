@@ -61,3 +61,6 @@ Aba **Base cadastro** no topo (só ADMIN), módulo `src/base-cadastro.js` (embut
 - **Excluídos:** registro de cada exclusão (motivo, justificativa, quem e quando) com ↺ Restaurar.
 Toda exclusão pede **motivo** (duplicidade por erro de digitação, desativado, cadastro incorreto, outro) e **justificativa** (mín. 10 caracteres); em duplicidade, informa o barramento correto.
 Como fica gravado: uma linha marcadora por trecho em `tb_trechos` com `sentido='EXCLUIDO'`, `ponta_a='BARRAMENTO'|'TRECHO'`, `ponta_b`=lote, `estacao_b`=motivo e `estacao_a`=JSON com justificativa, autor, data e as linhas apagadas (é o que permite restaurar). As linhas reais do trecho são apagadas (regra do bloco 6 do `schema.sql`). O marcador também oculta trechos da lista interna. Testes registrados continuam no Histórico. O botão 🗑 Excluir trecho na tela do trecho abre o mesmo pedido de justificativa.
+
+## Analisador: manual de ajuste do OTDR
+No Analisador de curvas avulso (botão 📈 no topo) há o cartão recolhível **📘 Manual · Guia de ajuste do OTDR (fibra para barramento DWDM)**, com a imagem `guia-otdr-barramento-dwdm.png` (pulso, alcance e média por extensão do enlace). Aparece aberto antes de carregar curvas e recolhido depois; tocar na imagem abre em tamanho real. Para trocar o guia, substitua o arquivo PNG mantendo o nome.
